@@ -8,4 +8,67 @@ Prove that if $G$ is a nonabelian group of order $p^3$ ($p$ prime),
 theorem center_eq_commutator_of_pow_three_eq_card {G : Type} [Group G] {p : ℕ} [hp : Fact p.Prime]
     (hG : p ^ 3 = Nat.card G) (h : ∃ x y : G, x * y ≠ y * x) :
     Subgroup.center G = commutator G := by
-  sorry
+  have hp1 : 1 < p := hp.1.one_lt
+  have hppos : 0 < p := hp.1.pos
+  have hp3 : Nat.card G = p ^ 3 := hG.symm
+  have hcardpos : 0 < Nat.card G := hp3 ▸ pow_pos hppos 3
+  have hfinite : Finite G := Nat.finite_of_card_ne_zero hcardpos.ne'
+  have hPG : IsPGroup p G := IsPGroup.of_card hp3
+  have hNotComm : ¬ ∀ a b : G, a * b = b * a := by
+    obtain ⟨x, y, hxy⟩ := h
+    intro hcomm; exact hxy (hcomm x y)
+  obtain ⟨k, hk0, hkc⟩ := IsPGroup.card_center_eq_prime_pow (G := G) hp3
+    (by norm_num : (0 : ℕ) < 3)
+  have hk_le : k ≤ 3 := by
+    have hdvd := Subgroup.card_subgroup_dvd_card (Subgroup.center G)
+    rw [hkc, hp3] at hdvd
+    exact (Nat.pow_dvd_pow_iff_le_right hp1).mp hdvd
+  have hk_eq_1 : k = 1 := by
+    interval_cases k
+    · rfl
+    · -- k = 2: |G/Z| = p ⇒ cyclic ⇒ G commutative, contradiction
+      exfalso; apply hNotComm
+      have hidx : (Subgroup.center G).index = p := by
+        have hmul := (Subgroup.center G).card_mul_index
+        rw [hkc, hp3] at hmul
+        have h2to3 : (p ^ 2) * p = p ^ 3 := by ring
+        rw [← h2to3] at hmul
+        exact Nat.eq_of_mul_eq_mul_left (by positivity) hmul
+      have hQ : Nat.card (G ⧸ Subgroup.center G) = p := by
+        rw [← Subgroup.index_eq_card]; exact hidx
+      haveI : IsCyclic (G ⧸ Subgroup.center G) := isCyclic_of_prime_card hQ
+      exact commutative_of_cyclic_center_quotient (QuotientGroup.mk' _)
+        (QuotientGroup.ker_mk' _).le
+    · -- k = 3: center = ⊤ ⇒ G commutative, contradiction
+      exfalso; apply hNotComm
+      have hcard_eq : Nat.card (Subgroup.center G) = Nat.card G := by rw [hkc, hp3]
+      have hcenter_top : Subgroup.center G = ⊤ := Subgroup.eq_top_of_card_eq _ hcard_eq
+      intro a b
+      have hb_mem : b ∈ Subgroup.center G := hcenter_top.symm ▸ Subgroup.mem_top b
+      exact Subgroup.mem_center_iff.mp hb_mem a
+  have hcZ : Nat.card (Subgroup.center G) = p := by rw [hkc, hk_eq_1, pow_one]
+  have hidx : (Subgroup.center G).index = p ^ 2 := by
+    have hmul := (Subgroup.center G).card_mul_index
+    rw [hcZ, hp3] at hmul
+    have hp_factor : p * (Subgroup.center G).index = p * p ^ 2 := by rw [hmul]; ring
+    exact Nat.eq_of_mul_eq_mul_left hppos hp_factor
+  have hcQ : Nat.card (G ⧸ Subgroup.center G) = p ^ 2 := by
+    rw [← Subgroup.index_eq_card]; exact hidx
+  have hQcomm : ∀ a b : G ⧸ Subgroup.center G, a * b = b * a :=
+    IsPGroup.commutative_of_card_eq_prime_sq hcQ
+  have hCle : commutator G ≤ Subgroup.center G := by
+    rw [← Subgroup.Normal.quotient_commutative_iff_commutator_le]
+    exact ⟨hQcomm⟩
+  have hCom_ne_bot : commutator G ≠ ⊥ := by
+    intro hbot
+    have hctop : Subgroup.center G = ⊤ := (commutator_eq_bot_iff_center_eq_top G).mp hbot
+    apply hNotComm
+    intro a b
+    have hb_mem : b ∈ Subgroup.center G := hctop.symm ▸ Subgroup.mem_top b
+    exact Subgroup.mem_center_iff.mp hb_mem a
+  have hC_dvd : Nat.card (commutator G) ∣ p := hcZ ▸ Subgroup.card_dvd_of_le hCle
+  rcases (Nat.dvd_prime hp.1).mp hC_dvd with h1 | hp_eq
+  · exact absurd ((commutator G).eq_bot_of_card_eq h1) hCom_ne_bot
+  · symm
+    apply Subgroup.eq_of_le_of_card_ge hCle
+    rw [hcZ, hp_eq]
