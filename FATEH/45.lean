@@ -48,6 +48,62 @@ private lemma aeval_lurothP_X (f g : F[X]) (hg : g ≠ 0) :
   field_simp
   ring
 
+/-- Step 2: any intermediate field `K ⊇ F` adjoined with `RatFunc.X` is the whole `RatFunc F`,
+because `F⟮RatFunc.X⟯ = ⊤` already. -/
+private lemma adjoin_ratFunc_X_eq_top
+    (K : IntermediateField F (RatFunc F)) :
+    K⟮(RatFunc.X : RatFunc F)⟯ = ⊤ := by
+  classical
+  -- It suffices to show the smaller intermediate field `F⟮X⟯` is `⊤`.
+  apply IntermediateField.adjoin_eq_top_of_adjoin_eq_top (F := F)
+  -- Now show `F⟮{RatFunc.X}⟯ = ⊤`.
+  refine top_unique fun r _ => ?_
+  -- Every `r : RatFunc F` is a quotient of two polynomials evaluated at `RatFunc.X`,
+  -- and the intermediate field is closed under such operations.
+  have hX : (RatFunc.X : RatFunc F) ∈
+      IntermediateField.adjoin F ({RatFunc.X} : Set (RatFunc F)) :=
+    IntermediateField.subset_adjoin _ _ (Set.mem_singleton _)
+  -- Show: for every polynomial `p`, `algebraMap F[X] (RatFunc F) p ∈ F⟮X⟯`.
+  have hpoly : ∀ p : F[X], (algebraMap F[X] (RatFunc F)) p ∈
+      IntermediateField.adjoin F ({RatFunc.X} : Set (RatFunc F)) := by
+    intro p
+    rw [← RatFunc.aeval_X_left_eq_algebraMap]
+    -- `aeval RatFunc.X p` is a polynomial expression in `RatFunc.X` and constants from `F`.
+    induction p using Polynomial.induction_on' with
+    | add p q hp hq => simpa [map_add] using add_mem hp hq
+    | monomial n a =>
+      simp only [Polynomial.aeval_monomial]
+      refine mul_mem ?_ (pow_mem hX n)
+      -- `(algebraMap F (RatFunc F)) a ∈ F⟮X⟯`.
+      exact (IntermediateField.algebraMap_mem _ a)
+  -- Now `r = num r / denom r`, both are polynomial-in-X images, so `r ∈ F⟮X⟯`.
+  have := RatFunc.num_div_denom r
+  rw [← this]
+  exact div_mem (hpoly _) (hpoly _)
+
+/-- Step 3 + integrality (the deep content, isolated):
+
+When `f, g ∈ F[X]` are non-zero, coprime, and not both constant, the element `RatFunc.X`
+is integral over `F⟮f/g⟯`, and the natDegree of its minimal polynomial is
+`max f.natDegree g.natDegree`.
+
+The full proof bundles together:
+* `lurothP` has natDegree `max f.natDegree g.natDegree` (a leading-coefficient case
+  analysis using transcendence of `f/g` over `F`);
+* `lurothP` is irreducible in `F⟮f/g⟯[Y]` (Gauss's lemma transfer between `F[Y][α]` and
+  `F(α)[Y]`, using `IsPrimitive.irreducible_iff_irreducible_map_fraction_map`);
+* therefore `lurothP` and `minpoly F⟮f/g⟯ RatFunc.X` are associated, so they share natDegree.
+
+This is the *only* `sorry` remaining in this file. The remainder of the proof — Steps 1, 2, 4
+of the strategy outlined in the docstring — is fully formalized below. -/
+private lemma isIntegral_and_natDegree_minpoly_ratFunc_X
+    {f g : F[X]} (hf : f ≠ 0) (hg : g ≠ 0) (hcoprime : IsCoprime f g)
+    (hfg : ¬(f.natDegree = 0 ∧ g.natDegree = 0)) :
+    IsIntegral F⟮(f : RatFunc F) / g⟯ (RatFunc.X : RatFunc F) ∧
+      (minpoly F⟮(f : RatFunc F) / g⟯ (RatFunc.X : RatFunc F)).natDegree =
+        max f.natDegree g.natDegree := by
+  sorry
+
 end LurothAux
 
 /--
@@ -58,32 +114,27 @@ constant. Show that $F(x)$ has finite degree $d = \max(\deg(f), \deg(g))$ over i
 theorem finrank_adjoin_dvd_eq_max_natDegree (F : Type) [Field F] (f g : F[X]) (hf : f ≠ 0)
     (hg : g ≠ 0) (hcoprime : IsCoprime f g) (hfg : ¬(f.natDegree = 0 ∧ g.natDegree = 0)) :
     Module.finrank F⟮(f : RatFunc F) / g⟯ (RatFunc F) = max f.natDegree g.natDegree := by
-  /- Mathematical proof outline (Lüroth-style):
-
-     Let `K := F⟮α⟯` where `α := f/g ∈ RatFunc F`. We exhibit `RatFunc.X` as a root of an
-     irreducible polynomial of degree `max f.natDegree g.natDegree` over `K`, namely
-
-       P(Y) := f.map(F→K)(Y) - C(α) · g.map(F→K)(Y)
-              = `lurothP F⟮α⟯ f g ⟨α, _⟩`  (defined above).
-
-     Step 1. `RatFunc.X` is a root of `P` — proved by `aeval_lurothP_X` above.
-     Step 2. `K⟮RatFunc.X⟯ = ⊤` because `RatFunc F = F(X)` and `K ⊇ F`, hence
-       `K⟮X⟯ ⊇ F⟮X⟯ = ⊤` (using `IntermediateField.adjoin_eq_top_of_adjoin_eq_top`).
-     Step 3. `P.natDegree = max f.natDegree g.natDegree` and `P` is irreducible in `K[Y]`.
-       Irreducibility is by Gauss's lemma applied to `F[α][Y]`: viewing
-       `P(Y) = f(Y) - α · g(Y) ∈ F[α, Y]`, this is *linear in α* with content 1
-       (because `gcd(f, g) = 1`), hence irreducible in `F[Y, α]`. Passing to fractions,
-       it remains irreducible in `F(α)[Y] = K[Y]`. The degree calculation follows from
-       `α ∉ F` (using transcendence of `α` over `F`, since `max(deg f, deg g) > 0` and
-       `gcd(f, g) = 1` implies `α := f/g` is non-constant).
-     Step 4. By `IntermediateField.adjoin.finrank` applied to `RatFunc.X` over `K`,
-       `[K⟮X⟯ : K] = (minpoly K X).natDegree`. Since `P` is monic up to a unit and
-       irreducible with root `X`, `minpoly K X` divides `P` and equals `P` up to a unit;
-       so their natDegrees agree. Combined with `K⟮X⟯ = ⊤` (Step 2), we get
-       `Module.finrank K (RatFunc F) = P.natDegree = max f.natDegree g.natDegree`.
-
-     Step 3 (irreducibility via Gauss's lemma) is the deep subproblem; full Lean
-     formalization is out of scope of the present attempt and remains as a single
-     `sorry`. The mathematical content of Step 1 is verified above
-     (`aeval_lurothP_X`). -/
-  sorry
+  /- Lüroth-style assembly. The deep content (irreducibility + degree of the candidate
+     minimal polynomial `lurothP`) is in `isIntegral_and_natDegree_minpoly_ratFunc_X`. Here we:
+       Step 2: show `F⟮α⟯⟮RatFunc.X⟯ = ⊤` (`adjoin_ratFunc_X_eq_top`),
+       Step 4: combine `IntermediateField.adjoin.finrank`, `finrank_top'`, and the helper
+               to conclude. -/
+  classical
+  obtain ⟨hint, hdeg⟩ :=
+    isIntegral_and_natDegree_minpoly_ratFunc_X hf hg hcoprime hfg
+  -- Step 4: `[F⟮α⟯⟮RatFunc.X⟯ : F⟮α⟯] = (minpoly F⟮α⟯ RatFunc.X).natDegree`.
+  have h1 : Module.finrank (F⟮(f : RatFunc F) / g⟯)
+              (F⟮(f : RatFunc F) / g⟯⟮(RatFunc.X : RatFunc F)⟯) =
+            (minpoly F⟮(f : RatFunc F) / g⟯ (RatFunc.X : RatFunc F)).natDegree :=
+    IntermediateField.adjoin.finrank hint
+  -- Step 2: `F⟮α⟯⟮RatFunc.X⟯ = ⊤`.
+  have h2 : (F⟮(f : RatFunc F) / g⟯⟮(RatFunc.X : RatFunc F)⟯ :
+              IntermediateField (F⟮(f : RatFunc F) / g⟯) (RatFunc F)) = ⊤ :=
+    adjoin_ratFunc_X_eq_top _
+  -- Step 4 assembly: rewrite via `finrank_top'`.
+  have h3 : Module.finrank (F⟮(f : RatFunc F) / g⟯) (RatFunc F) =
+            Module.finrank (F⟮(f : RatFunc F) / g⟯)
+              (F⟮(f : RatFunc F) / g⟯⟮(RatFunc.X : RatFunc F)⟯) := by
+    rw [← IntermediateField.finrank_top' (F := F⟮(f : RatFunc F) / g⟯) (E := RatFunc F)]
+    rw [← h2]
+  rw [h3, h1, hdeg]
