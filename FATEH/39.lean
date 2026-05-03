@@ -9,4 +9,259 @@ theorem exists_isPrimitiveRoot_and_adjoin_eq_top :
     letI : Fact (Nat.Prime 7) := by decide
     ∃ ζ : (X ^ 15 - 2 : (ZMod 7)[X]).SplittingField, IsPrimitiveRoot ζ 45 ∧
     IntermediateField.adjoin (ZMod 7) {ζ} = ⊤ := by
-  sorry
+  letI hp : Fact (Nat.Prime 7) := ⟨by decide⟩
+  -- Set up the splitting field K
+  set f : (ZMod 7)[X] := X ^ 15 - 2 with hf_def
+  set K : Type _ := f.SplittingField with hK_def
+  haveI hfd : FiniteDimensional (ZMod 7) K := Polynomial.IsSplittingField.finiteDimensional K f
+  haveI hfin_K : Finite K := Module.finite_of_finite (ZMod 7)
+  haveI : Fintype K := Fintype.ofFinite K
+  haveI : Finite Kˣ := Finite.of_injective ((↑) : Kˣ → K) Units.val_injective
+  haveI : IsCyclic Kˣ := instIsCyclicUnitsOfFinite
+  -- Identify f with X^15 - C 2
+  have hf_eq : f = X^15 - C 2 := by
+    show X^15 - 2 = X^15 - C 2
+    rfl
+  haveI hsplit : IsSplittingField (ZMod 7) K (X^15 - C 2) := by
+    rw [← hf_eq]; infer_instance
+  -- Get α : K with α^15 = (algebraMap _ _) 2
+  let α : K := rootOfSplitsXPowSubC (n := 15) (by norm_num) (2 : ZMod 7) K
+  have hα : α^15 = (algebraMap (ZMod 7) K) 2 := rootOfSplitsXPowSubC_pow 2 K
+  -- α^45 = 1 (since 2^3 = 1 in ZMod 7)
+  have h2pow3 : (2 : ZMod 7)^3 = 1 := by decide
+  have hα45 : α^45 = 1 := by
+    have : α^45 = (α^15)^3 := by ring
+    rw [this, hα, ← map_pow, h2pow3, map_one]
+  -- α^15 ≠ 1 (since 2 ≠ 1 in ZMod 7 and algebraMap is injective)
+  have hα15_ne : α^15 ≠ 1 := by
+    rw [hα]
+    intro h
+    have : (2 : ZMod 7) = 1 := by
+      have hinj : Function.Injective (algebraMap (ZMod 7) K) :=
+        (algebraMap (ZMod 7) K).injective
+      have h1 : (algebraMap (ZMod 7) K) 1 = 1 := map_one _
+      apply hinj
+      rw [h, h1]
+    exact absurd this (by decide)
+  -- orderOf α | 45 and orderOf α ∤ 15, so 9 ∣ orderOf α
+  have hord_dvd_45 : orderOf α ∣ 45 := orderOf_dvd_of_pow_eq_one hα45
+  have hord_ndvd_15 : ¬ orderOf α ∣ 15 := fun h => hα15_ne (orderOf_dvd_iff_pow_eq_one.mp h)
+  have hord_pos : 0 < orderOf α := by
+    apply orderOf_pos_iff.mpr
+    exact isOfFinOrder_iff_pow_eq_one.mpr ⟨45, by norm_num, hα45⟩
+  have h9_dvd_ord : 9 ∣ orderOf α := by
+    -- divisors of 45 are 1,3,5,9,15,45.  Excluding those dividing 15 (1,3,5,15) leaves 9, 45.
+    -- Both are divisible by 9.
+    have : orderOf α = 9 ∨ orderOf α = 45 := by
+      have hd : orderOf α ∈ Nat.divisors 45 := Nat.mem_divisors.mpr ⟨hord_dvd_45, by norm_num⟩
+      have : Nat.divisors 45 = {1, 3, 5, 9, 15, 45} := by decide
+      rw [this] at hd
+      simp at hd
+      rcases hd with h|h|h|h|h|h
+      · exfalso; apply hord_ndvd_15; rw [h]; norm_num
+      · exfalso; apply hord_ndvd_15; rw [h]; norm_num
+      · exfalso; apply hord_ndvd_15; rw [h]; norm_num
+      · exact Or.inl h
+      · exfalso; apply hord_ndvd_15; rw [h]
+      · exact Or.inr h
+    rcases this with h|h
+    · rw [h]
+    · rw [h]; norm_num
+  -- Phase 3: Get primitive 15th root of unity ω
+  -- Uses separability of X^15 - 2 to show 15 distinct roots.
+  -- Then x ↦ x/α is injective from rootSet (X^15-2) to {x : x^15 = 1}.
+  have h15_ne : ((15 : ℕ) : ZMod 7) ≠ 0 := by decide
+  have h2_ne : (2 : ZMod 7) ≠ 0 := by decide
+  have hsep : Separable (X^15 - C (2 : ZMod 7)) := separable_X_pow_sub_C 2 h15_ne h2_ne
+  have hf_split : ((X^15 - C (2 : ZMod 7) : (ZMod 7)[X]).map (algebraMap (ZMod 7) K)).Splits := by
+    have := hsplit.splits'
+    convert this
+  have hf_ndeg : (X^15 - C (2 : ZMod 7) : (ZMod 7)[X]).natDegree = 15 := by
+    rw [natDegree_X_pow_sub_C]
+  have hcard : Fintype.card ((X^15 - C (2 : ZMod 7) : (ZMod 7)[X]).rootSet K) = 15 := by
+    rw [card_rootSet_eq_natDegree hsep hf_split, hf_ndeg]
+  -- α ≠ 0
+  have hα_ne_zero : α ≠ 0 := by
+    intro h
+    have : α^15 = 0 := by rw [h]; ring
+    rw [hα] at this
+    have h2_inK_ne : (algebraMap (ZMod 7) K) 2 ≠ 0 := by
+      have hinj : Function.Injective (algebraMap (ZMod 7) K) :=
+        (algebraMap (ZMod 7) K).injective
+      intro hzero
+      have : (2 : ZMod 7) = 0 := hinj (by rw [hzero, map_zero])
+      revert this; decide
+    exact h2_inK_ne this
+  -- Each x in the rootSet satisfies x^15 = algMap 2
+  have hroot_pow15 : ∀ x ∈ (X^15 - C (2 : ZMod 7) : (ZMod 7)[X]).rootSet K,
+      x^15 = (algebraMap (ZMod 7) K) 2 := by
+    intro x hx
+    rw [mem_rootSet] at hx
+    obtain ⟨_, hx_eval⟩ := hx
+    have h := hx_eval
+    simp [aeval_def, eval₂_sub, eval₂_pow, eval₂_X, eval₂_C] at h
+    linear_combination h
+  -- Each x in the rootSet is nonzero
+  have hroot_ne_zero : ∀ x ∈ (X^15 - C (2 : ZMod 7) : (ZMod 7)[X]).rootSet K, x ≠ 0 := by
+    intro x hx hx0
+    have h15 := hroot_pow15 x hx
+    rw [hx0, zero_pow (by norm_num : (15:ℕ) ≠ 0)] at h15
+    have h2_inK_ne : (algebraMap (ZMod 7) K) 2 ≠ 0 := by
+      have hinj : Function.Injective (algebraMap (ZMod 7) K) :=
+        (algebraMap (ZMod 7) K).injective
+      intro hzero
+      have : (2 : ZMod 7) = 0 := hinj (by rw [hzero, map_zero])
+      revert this; decide
+    exact h2_inK_ne h15.symm
+  -- Define injection from rootSet to rootsOfUnity 15 K
+  -- x ↦ x/α as a unit, viewed as element of rootsOfUnity 15
+  let toRoots15 : (X^15 - C (2 : ZMod 7) : (ZMod 7)[X]).rootSet K → rootsOfUnity 15 K := fun x =>
+    ⟨Units.mk0 (x.val / α) (div_ne_zero (hroot_ne_zero x.val x.prop) hα_ne_zero),
+      by
+        rw [mem_rootsOfUnity]
+        ext
+        push_cast
+        rw [Units.val_mk0]
+        rw [div_pow]
+        rw [hroot_pow15 x.val x.prop, hα]
+        rw [div_self (by
+          have : (algebraMap (ZMod 7) K) 2 ≠ 0 := by
+            have hinj : Function.Injective (algebraMap (ZMod 7) K) :=
+              (algebraMap (ZMod 7) K).injective
+            intro hzero
+            have : (2 : ZMod 7) = 0 := hinj (by rw [hzero, map_zero])
+            revert this; decide
+          exact this)]⟩
+  have toRoots15_inj : Function.Injective toRoots15 := by
+    intro x y hxy
+    have hh : (toRoots15 x).val = (toRoots15 y).val := congrArg _ hxy
+    simp [toRoots15] at hh
+    have h1 : x.val / α = y.val / α := hh
+    have h2 : x.val = y.val := by
+      have hh2 : x.val / α * α = y.val / α * α := by rw [h1]
+      rwa [div_mul_cancel₀ _ hα_ne_zero, div_mul_cancel₀ _ hα_ne_zero] at hh2
+    exact Subtype.ext h2
+  -- So Fintype.card (rootsOfUnity 15 K) ≥ 15
+  haveI : NeZero (15 : ℕ) := ⟨by norm_num⟩
+  have hcard15 : 15 ≤ Fintype.card (rootsOfUnity 15 K) := by
+    calc 15 = Fintype.card ((X^15 - C (2 : ZMod 7) : (ZMod 7)[X]).rootSet K) := hcard.symm
+      _ ≤ Fintype.card (rootsOfUnity 15 K) := Fintype.card_le_of_injective toRoots15 toRoots15_inj
+  haveI : HasEnoughRootsOfUnity K 15 := HasEnoughRootsOfUnity.of_card_le hcard15
+  obtain ⟨ω, hω⟩ : ∃ ω : K, IsPrimitiveRoot ω 15 :=
+    HasEnoughRootsOfUnity.exists_primitiveRoot K 15
+  -- Phase 4: Show 45 ∣ Nat.card Kˣ.
+  -- 9 ∣ orderOf α (in K), and α ≠ 0 means α has a corresponding unit.
+  -- Need to lift to Kˣ.
+  have hα_unit : IsUnit α := isUnit_iff_ne_zero.mpr hα_ne_zero
+  let αu : Kˣ := hα_unit.unit
+  have hαu_val : (αu : K) = α := IsUnit.unit_spec hα_unit
+  have h_ord_αu : orderOf αu = orderOf α := by
+    rw [← hαu_val, orderOf_units]
+  have h9_dvd_card : 9 ∣ Nat.card Kˣ := by
+    refine dvd_trans ?_ (orderOf_dvd_natCard αu)
+    rw [h_ord_αu]
+    exact h9_dvd_ord
+  -- 15 ∣ Nat.card Kˣ from ω.
+  have hω_unit : IsUnit ω := hω.isUnit (by norm_num)
+  let ωu : Kˣ := hω_unit.unit
+  have hωu_val : (ωu : K) = ω := IsUnit.unit_spec hω_unit
+  have h_ord_ωu : orderOf ωu = 15 := by
+    rw [show (15 : ℕ) = orderOf ω from hω.eq_orderOf]
+    rw [← hωu_val, orderOf_units]
+  have h15_dvd_card : 15 ∣ Nat.card Kˣ := by
+    refine dvd_trans ?_ (orderOf_dvd_natCard ωu)
+    rw [h_ord_ωu]
+  -- 45 = lcm(9, 15) ∣ Nat.card Kˣ
+  have h45_dvd_card : 45 ∣ Nat.card Kˣ := by
+    have : Nat.lcm 9 15 = 45 := by decide
+    rw [← this]
+    exact Nat.lcm_dvd h9_dvd_card h15_dvd_card
+  -- Get generator g of Kˣ
+  obtain ⟨g, hg_gen⟩ : ∃ g : Kˣ, ∀ x, x ∈ Subgroup.zpowers g := IsCyclic.exists_generator
+  have hg : orderOf g = Nat.card Kˣ :=
+    orderOf_eq_card_of_forall_mem_zpowers hg_gen
+  have hg_pos : 0 < orderOf g := by
+    rw [hg]; exact Nat.card_pos
+  -- Define ζ_unit = g ^ (Nat.card Kˣ / 45)
+  let ζu : Kˣ := g ^ (Nat.card Kˣ / 45)
+  have h_ord_ζu : orderOf ζu = 45 := by
+    show orderOf (g ^ (Nat.card Kˣ / 45)) = 45
+    rw [← hg]
+    exact orderOf_pow_orderOf_div hg_pos.ne' (hg ▸ h45_dvd_card)
+  -- Then ζ := ↑ζu has order 45 in K
+  let ζ : K := ζu.val
+  have h_ord_ζ : orderOf ζ = 45 := by
+    show orderOf (ζu : K) = 45
+    rw [orderOf_units]
+    exact h_ord_ζu
+  have hζ_prim : IsPrimitiveRoot ζ 45 := IsPrimitiveRoot.iff_orderOf.mpr h_ord_ζ
+  refine ⟨ζ, hζ_prim, ?_⟩
+  -- Phase 5: Show IntermediateField.adjoin (ZMod 7) {ζ} = ⊤
+  -- Step 1: Show every root β of X^15 - C 2 satisfies β = ζ^k for some k.
+  -- This uses that ζu generates a subgroup of order 45 in cyclic Kˣ, and
+  -- β^45 = (β^15)^3 = (algMap 2)^3 = algMap 1 = 1, so βu ∈ <ζu>.
+  -- Then β = ζ^k ∈ adjoin (ZMod 7) {ζ}.
+  -- We use IsSplittingField characterization to conclude adjoin = ⊤.
+  have hroot_in_adjoin : ∀ β ∈ (X^15 - C (2 : ZMod 7) : (ZMod 7)[X]).rootSet K,
+      β ∈ IntermediateField.adjoin (ZMod 7) {ζ} := by
+    intro β hβ
+    have hβ_ne : β ≠ 0 := hroot_ne_zero β hβ
+    have hβ15 : β^15 = (algebraMap (ZMod 7) K) 2 := hroot_pow15 β hβ
+    have hβ45 : β^45 = 1 := by
+      have : β^45 = (β^15)^3 := by ring
+      rw [this, hβ15, ← map_pow, h2pow3, map_one]
+    -- Lift to unit
+    have hβ_unit : IsUnit β := isUnit_iff_ne_zero.mpr hβ_ne
+    let βu : Kˣ := hβ_unit.unit
+    have hβu_val : (βu : K) = β := IsUnit.unit_spec hβ_unit
+    -- βu^45 = 1
+    have hβu45 : βu^45 = 1 := by
+      apply Units.ext
+      rw [Units.val_pow_eq_pow_val, hβu_val, Units.val_one, hβ45]
+    -- βu ∈ zpowers g, so βu = g^j for some j
+    obtain ⟨j, hj⟩ := Subgroup.mem_zpowers_iff.mp (hg_gen βu)
+    -- (g^j)^45 = 1, so orderOf g | 45j, i.e., (orderOf g / 45) | j (since 45 | orderOf g)
+    -- Hence j = (orderOf g / 45) * m for some m, so βu = g^((orderOf g/45) * m) = ζu^m
+    -- Cleaner: (Nat.card Kˣ) ∣ 45 * j (in ℤ-sense)
+    have hN_dvd : (Nat.card Kˣ : ℤ) ∣ 45 * j := by
+      have hgj : g^(45 * j) = 1 := by
+        rw [mul_comm 45 j, zpow_mul, hj]
+        exact_mod_cast hβu45
+      have hh : (orderOf g : ℤ) ∣ 45 * j := orderOf_dvd_iff_zpow_eq_one.mpr hgj
+      rwa [hg] at hh
+    -- 45 ∣ Nat.card Kˣ
+    obtain ⟨k, hk⟩ := h45_dvd_card  -- Nat.card Kˣ = 45 * k
+    -- so k * 45 ∣ 45 * j  ⟹  k ∣ j
+    have hk_dvd_j : (k : ℤ) ∣ j := by
+      have : ((45 * k : ℕ) : ℤ) ∣ 45 * j := by
+        rw [← hk]; exact hN_dvd
+      have h45_pos : (0 : ℤ) < 45 := by norm_num
+      have h45_ne : (45 : ℤ) ≠ 0 := by norm_num
+      push_cast at this
+      exact (mul_dvd_mul_iff_left h45_ne).mp this
+    obtain ⟨m, hm⟩ := hk_dvd_j  -- j = k * m
+    -- So βu = g^(k * m) = (g^k)^m = ζu^m
+    have hβu_eq_ζu_pow : βu = ζu^m := by
+      show βu = (g^(Nat.card Kˣ / 45))^m
+      rw [hk]
+      simp only [Nat.mul_div_cancel_left _ (by norm_num : (45:ℕ) > 0)]
+      rw [← zpow_natCast g k, ← zpow_mul, ← hj]
+      congr 1
+    -- So β = ζ^m
+    have hβ_eq_ζ_pow : β = ζ^m := by
+      rw [← hβu_val]
+      have hh : (βu : K) = ((ζu^m : Kˣ) : K) := by rw [hβu_eq_ζu_pow]
+      rw [hh]
+      rw [Units.val_zpow_eq_zpow_val]
+    rw [hβ_eq_ζ_pow]
+    -- ζ ∈ adjoin (ZMod 7) {ζ} → ζ^m ∈ adjoin
+    have hζ_mem : ζ ∈ IntermediateField.adjoin (ZMod 7) ({ζ} : Set K) :=
+      IntermediateField.subset_adjoin _ _ (Set.mem_singleton ζ)
+    exact zpow_mem hζ_mem m
+  -- Step 2: combine with adjoin_rootSet = ⊤
+  have h_adjoin_root_top : IntermediateField.adjoin (ZMod 7)
+      ((X^15 - C (2 : ZMod 7) : (ZMod 7)[X]).rootSet K) = ⊤ := by
+    have hh := isSplittingField_iff_intermediateField.mp hsplit
+    exact hh.2
+  rw [eq_top_iff, ← h_adjoin_root_top]
+  exact IntermediateField.adjoin_le_iff.mpr hroot_in_adjoin
