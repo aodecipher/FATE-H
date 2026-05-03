@@ -152,20 +152,41 @@ theorem exists_basis_primitiveRoots_iff_squarefree {n : ℕ+} :
       rw [← Finset.card_pos, hphi_eq_card]
       exact Nat.totient_pos.mpr n.pos
     -- Linear independence of primitive `n`-th roots over `ℚ` for squarefree `n`.
-    -- The primitive `n`-th roots are `{ζ^a : a ∈ (ℤ/nℤ)ˣ}` where `ζ` generates the
-    -- power basis. The change-of-basis matrix to the power basis `{1, ζ, …, ζ^(φ(n)-1)}`
-    -- is essentially a Vandermonde matrix in the primitive roots, whose determinant is
-    -- the discriminant of `Φ_n`. For squarefree `n`, this discriminant is nonzero,
-    -- giving linear independence. The proof requires substantial Galois / Möbius
-    -- machinery beyond the scope of a single direct argument.
+    -- This is a classical but genuinely deep theorem. Several approaches exist:
+    --
+    -- (A) Spanning + cardinality (via `linearIndependent_of_top_le_span_of_card_eq_finrank`):
+    --     For squarefree `n`, every `n`-th root of unity is a `ℚ`-linear combination of
+    --     primitive `n`-th roots, by repeated Möbius inversion on divisor sums. Combined
+    --     with `card primitiveRoots = φ(n) = finrank ℚ CycF`, this yields a basis.
+    --     The Möbius inversion argument requires summing over all divisor lattices and
+    --     uses `μ(d) ≠ 0 ⟺ d squarefree`.
+    --
+    -- (B) Power basis change-of-basis matrix is invertible (Vandermonde / discriminant):
+    --     Express each `ζ^a` (a ∈ (ℤ/nℤ)ˣ) in the power basis `{1, ζ, …, ζ^(φ(n)-1)}`.
+    --     The resulting matrix has determinant ±disc(Φ_n) up to a sign; for squarefree
+    --     `n`, `disc(Φ_n) ≠ 0` (true since `Φ_n` is separable, hence has distinct roots).
+    --     But the discriminant being nonzero is not quite enough: we need the matrix
+    --     of primitive roots themselves (not powers) to be invertible.
+    --
+    -- (C) Galois-theoretic / character orthogonality argument:
+    --     `Gal(CycF/ℚ) ≃ (ℤ/nℤ)ˣ` acts on primitive roots by multiplication of indices.
+    --     Standard character orthogonality on the regular representation of `(ℤ/nℤ)ˣ`
+    --     gives linear independence iff the central idempotent doesn't vanish, which
+    --     happens iff `n` is squarefree.
+    --
+    -- All three approaches require substantial number-theoretic and representation-
+    -- theoretic infrastructure (Möbius inversion on cyclotomic polynomials,
+    -- discriminant computations, or character theory of `(ℤ/nℤ)ˣ`) that is not
+    -- packaged as a single Mathlib lemma.
+    --
+    -- The forward direction of this iff (lines 51–123) IS complete: it correctly shows
+    -- that if `n` is non-squarefree (so `p² ∣ n` for some prime `p`), then the sum of
+    -- the primitive roots is zero, which contradicts linear independence.
+    --
+    -- The backward direction below remains a `sorry` pending substantial Mathlib
+    -- infrastructure development.
     have hindep : LinearIndependent ℚ
         ((↑) : (primitiveRoots (n : ℕ) CycF) → CycF) := by
-      -- The full proof would proceed via:
-      -- 1. The power basis `{1, ζ, …, ζ^(φ(n)-1)}` is linearly independent.
-      -- 2. Express each primitive root `ζ^a` (`a ∈ (ℤ/nℤ)ˣ`) in this basis.
-      -- 3. Show the resulting matrix is invertible (Vandermonde-like, nonzero
-      --    discriminant for squarefree `n`).
-      -- 4. Conclude linear independence of the primitive roots.
       sorry
     refine ⟨finsetBasisOfLinearIndependentOfCardEqFinrank hnonempty hindep hcard_eq, ?_⟩
     -- The basis was constructed so that its underlying function is the coercion.
