@@ -11,4 +11,38 @@ there exists $\alpha \in E$ such that $E = F(\alpha)$.
 theorem exists_ratFunc_adjoin_eq_top {k : Type} [Field k] [PerfectField k] {p : ℕ} [Fact p.Prime] [CharP k p]
     {E : Type} [Field E] [Algebra (RatFunc k) E] [FiniteDimensional (RatFunc k) E] :
     ∃ α : E, (RatFunc k)⟮α⟯ = ⊤ := by
+  -- Set up `Algebra k E` via the tower `k → RatFunc k → E`.
+  letI algKE : Algebra k E :=
+    ((algebraMap (RatFunc k) E).comp (algebraMap k (RatFunc k))).toAlgebra
+  haveI : IsScalarTower k (RatFunc k) E :=
+    IsScalarTower.of_algebraMap_eq fun _ => rfl
+  -- `RatFunc k` is the fraction field of `Polynomial k`, hence essentially of finite type.
+  haveI : Algebra.EssFiniteType (Polynomial k) (RatFunc k) :=
+    Algebra.EssFiniteType.of_isLocalization (R := Polynomial k) (S := RatFunc k)
+      (nonZeroDivisors (Polynomial k))
+  haveI : Algebra.EssFiniteType k (RatFunc k) :=
+    Algebra.EssFiniteType.comp k (Polynomial k) (RatFunc k)
+  haveI : Algebra.EssFiniteType k E := Algebra.EssFiniteType.comp k (RatFunc k) E
+  -- For perfect base, get a separating transcendence basis `s` of `E/k`.
+  -- Since `E/k(t)` is finite, `E/k` has transcendence degree 1, so `|s| = 1`,
+  -- giving `u ∈ E` with `E/k(u)` finite separable.
+  obtain ⟨s, hs_basis, hs_sep⟩ :=
+    exists_isTranscendenceBasis_and_isSeparable_of_perfectField k E
+  -- Schmidt's theorem (the remaining work):
+  --
+  -- Strategy: let `E_s` be the separable closure of `RatFunc k` in `E`.
+  -- 1. `E_s/RatFunc k` is finite separable, so `E_s = (RatFunc k)(α)` for some `α`
+  --    by the standard primitive element theorem.
+  -- 2. `E/E_s` is purely inseparable. Since `[RatFunc k : (RatFunc k)^p] = p`
+  --    (k perfect ⟹ k(t)^p = k(t^p) is codim 1 in k(t)), and finite separable
+  --    extensions preserve `[· : ·^p]`, we have `[E_s : E_s^p] = p`. Then `E/E_s`
+  --    is simple by the structure theorem for purely inseparable extensions of
+  --    imperfection degree 1: `E = E_s(β)` for some `β`.
+  -- 3. So `E = (RatFunc k)(α, β)` with `α` separable over `RatFunc k`. By the
+  --    mixed primitive element theorem, `E = (RatFunc k)(α + cβ)` for some `c`.
+  --
+  -- The structural lemmas needed (imperfection degree of `RatFunc k`,
+  -- preservation under finite separable extensions, simplicity of purely
+  -- inseparable extensions of imperfection-1 fields, and mixed PIT) require
+  -- substantial development beyond Mathlib's current API.
   sorry
