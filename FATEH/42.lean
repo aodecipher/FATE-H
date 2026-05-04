@@ -19,7 +19,7 @@ theorem isGalois_adjoin_iff_isSquare (K L : Type) [Field K] [Field L] (h : ¬ Ch
   -- Basic facts about p
   have hp_irr : Irreducible p := Fact.out
   have hp_ne : p ≠ 0 := hp_irr.ne_zero
-  have hp_deg : p.natDegree = 2 := by simp [hp_def, natDegree_X_pow_sub_C]
+  have hp_deg : p.natDegree = 2 := by simp [hp_def]
   -- α^2 = c (in E)
   have hα_sq : α ^ 2 = (algebraMap L E) c.1 := by
     have h1 := AdjoinRoot.eval₂_root p
@@ -177,5 +177,137 @@ theorem isGalois_adjoin_iff_isSquare (K L : Type) [Field K] [Field L] (h : ¬ Ch
         rw [hσ_sq σ c.1, map_pow, sq] at hh
         exact hh
       exact hcc
-  · -- Reverse direction
-    sorry
+  · -- Reverse direction: count automorphisms
+    -- For each σ, choose w_σ with σ(c.1) = w_σ² · c.1
+    have hw_exists : ∀ σ : (L ≃ₐ[K] L), ∃ w : L, σ c.1 = w^2 * c.1 := by
+      intro σ
+      obtain ⟨r, hr⟩ := hsq σ
+      refine ⟨r, ?_⟩
+      have hcL : (c : L) ≠ 0 := c.ne_zero
+      field_simp at hr
+      linear_combination hr
+    classical
+    let w : (L ≃ₐ[K] L) → L := fun σ => (hw_exists σ).choose
+    have hw : ∀ σ, σ c.1 = (w σ)^2 * c.1 := fun σ => (hw_exists σ).choose_spec
+    -- w σ ≠ 0
+    have hw_ne : ∀ σ : (L ≃ₐ[K] L), w σ ≠ 0 := by
+      intro σ hwσ
+      have hzσ : σ c.1 = 0 := by rw [hw σ, hwσ]; ring
+      have hzc : c.1 = 0 := σ.injective (by rw [hzσ, map_zero])
+      exact hc hzc
+    -- Helper: construct AlgHom for each (σ, ε)
+    have mkφ : ∀ (σ : L ≃ₐ[K] L) (b : Bool), ∃ φ : E →ₐ[K] E,
+        (∀ y : L, φ ((algebraMap L E) y) = (algebraMap L E) (σ y)) ∧
+        (φ α = (if b then (1 : L) else -1) • ((algebraMap L E) (w σ) * α)) := by
+      intro σ b
+      set i : L →ₐ[K] E := (IsScalarTower.toAlgHom K L E).comp σ.toAlgHom with hi_def
+      set xx : E := (if b then (1 : L) else -1) • ((algebraMap L E) (w σ) * α) with hxx_def
+      have hxx_sq : xx^2 = (algebraMap L E) (σ c.1) := by
+        have hsgn : ((if b then (1 : L) else -1) : L) ^ 2 = 1 := by cases b <;> simp
+        rw [hxx_def, Algebra.smul_def, mul_pow, mul_pow, ← map_pow, hsgn, map_one,
+            one_mul, ← map_pow, hα_sq, hw σ, map_mul, map_pow]
+      have heval : eval₂ (i : L →+* E) xx p = 0 := by
+        show eval₂ (i : L →+* E) xx (X^2 - C c.1) = 0
+        simp only [eval₂_sub, eval₂_pow, eval₂_X, eval₂_C]
+        rw [sub_eq_zero]
+        change xx^2 = i c.1
+        rw [hxx_sq]
+        rfl
+      refine ⟨AdjoinRoot.liftAlgHom p i xx heval, ?_, ?_⟩
+      · intro y
+        show (AdjoinRoot.liftAlgHom p i xx heval) ((AdjoinRoot.of p) y) = (algebraMap L E) (σ y)
+        exact AdjoinRoot.lift_of heval
+      · show (AdjoinRoot.liftAlgHom p i xx heval) (AdjoinRoot.root p) = xx
+        exact AdjoinRoot.liftAlgHom_root _ _ _ _
+    -- For each (σ, b), pick the AlgHom (and upgrade to AlgEquiv)
+    let ψ : (L ≃ₐ[K] L) × Bool → (E ≃ₐ[K] E) := fun pr =>
+      AlgEquiv.ofBijective (mkφ pr.1 pr.2).choose (AlgHom.bijective _)
+    have hψ_L : ∀ (σ : (L ≃ₐ[K] L)) (b : Bool) (y : L),
+        ψ ⟨σ, b⟩ ((algebraMap L E) y) = (algebraMap L E) (σ y) :=
+      fun σ b y => (mkφ σ b).choose_spec.1 y
+    have hψ_α : ∀ (σ : (L ≃ₐ[K] L)) (b : Bool),
+        ψ ⟨σ, b⟩ α = (if b then (1 : L) else -1) • ((algebraMap L E) (w σ) * α) :=
+      fun σ b => (mkφ σ b).choose_spec.2
+    -- ψ is injective
+    have hα_ne : α ≠ 0 := by
+      intro hα0
+      have h0 : α^2 = 0 := by rw [hα0]; ring
+      rw [hα_sq] at h0
+      exact hc ((FaithfulSMul.algebraMap_injective L E) (by rw [h0]; simp))
+    have hψ_inj : Function.Injective ψ := by
+      rintro ⟨σ₁, b₁⟩ ⟨σ₂, b₂⟩ heq
+      have heq_app : ∀ x : E, ψ ⟨σ₁, b₁⟩ x = ψ ⟨σ₂, b₂⟩ x := fun x => by rw [heq]
+      -- σ₁ = σ₂
+      have hσ_eq : σ₁ = σ₂ := by
+        ext y
+        have hh := heq_app ((algebraMap L E) y)
+        rw [hψ_L, hψ_L] at hh
+        exact (FaithfulSMul.algebraMap_injective L E) hh
+      subst hσ_eq
+      -- b₁ = b₂
+      have hb_eq : b₁ = b₂ := by
+        have hh := heq_app α
+        rw [hψ_α, hψ_α] at hh
+        rw [Algebra.smul_def, Algebra.smul_def] at hh
+        have hwL_ne : (algebraMap L E) (w σ₁) ≠ 0 := fun he =>
+          hw_ne σ₁ ((FaithfulSMul.algebraMap_injective L E) (by rw [he]; simp))
+        have h_mul_ne : (algebraMap L E) (w σ₁) * α ≠ 0 := mul_ne_zero hwL_ne hα_ne
+        have hε_eq : (algebraMap L E) ((if b₁ then (1 : L) else -1)) =
+                     (algebraMap L E) ((if b₂ then (1 : L) else -1)) :=
+          mul_right_cancel₀ h_mul_ne hh
+        have hbb : (if b₁ then (1 : L) else -1) = (if b₂ then (1 : L) else -1) :=
+          (FaithfulSMul.algebraMap_injective L E) hε_eq
+        have h1ne : (1 : L) ≠ -1 := by
+          intro he
+          apply h2L
+          linear_combination he
+        rcases b₁ with _ | _ <;> rcases b₂ with _ | _
+        · rfl
+        · simp at hbb; exact absurd hbb.symm h1ne
+        · simp at hbb; exact absurd hbb h1ne
+        · rfl
+      subst hb_eq
+      rfl
+    -- Cardinality argument
+    have hL_card : Nat.card (L ≃ₐ[K] L) = 4 := by
+      have hh : Nat.card (L ≃ₐ[K] L) = Nat.card (Multiplicative (ZMod 2 × ZMod 2)) :=
+        Nat.card_congr f.toEquiv
+      rw [hh, Nat.card_eq_fintype_card]
+      simp
+    have hBool_card : Nat.card Bool = 2 := by
+      rw [Nat.card_eq_fintype_card]; rfl
+    have card_prod : Nat.card ((L ≃ₐ[K] L) × Bool) = 8 := by
+      rw [Nat.card_prod, hL_card, hBool_card]
+    -- |Gal(E/K)| ≥ 8
+    have card_E_ge : 8 ≤ Nat.card (E ≃ₐ[K] E) := by
+      rw [← card_prod]
+      exact Nat.card_le_card_of_injective ψ hψ_inj
+    -- finrank K E = 8
+    have hrank : Module.finrank K E = 8 := by
+      rw [show (8 : ℕ) = 4 * 2 from rfl]
+      rw [← Module.finrank_mul_finrank K L E]
+      have hL_rank : Module.finrank K L = 4 := by
+        have := IsGalois.card_aut_eq_finrank K L
+        have hL : Nat.card (L ≃ₐ[K] L) = 4 := by
+          have : Nat.card (L ≃ₐ[K] L) = Nat.card (Multiplicative (ZMod 2 × ZMod 2)) :=
+            Nat.card_congr f.toEquiv
+          simpa using this
+        omega
+      have hE_rank : Module.finrank L E = 2 := by
+        rw [PowerBasis.finrank (AdjoinRoot.powerBasis hp_ne)]
+        show p.natDegree = 2
+        exact hp_deg
+      rw [hL_rank, hE_rank]
+    -- |Gal(E/K)| ≤ finrank K E (via Nat.card to AlgHom)
+    have card_E_le' : Nat.card (E ≃ₐ[K] E) ≤ Module.finrank K E := by
+      have h1 : Nat.card (E ≃ₐ[K] E) ≤ Nat.card (E →ₐ[K] E) :=
+        Nat.card_le_card_of_injective AlgEquiv.toAlgHom
+          (fun x y hxy => by ext z; exact AlgHom.congr_fun hxy z)
+      have h2 : Nat.card (E →ₐ[K] E) ≤ Module.finrank K E := card_algHom_le_finrank K E E
+      omega
+    -- Conclude
+    apply IsGalois.of_card_aut_eq_finrank
+    show Nat.card (E ≃ₐ[K] E) = Module.finrank K E
+    -- We have: 8 ≤ card ≤ finrank K E = 8
+    have hr : Module.finrank K E = 8 := hrank
+    omega
