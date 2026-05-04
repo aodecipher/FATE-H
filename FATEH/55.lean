@@ -84,8 +84,285 @@ theorem exists_pow_two_eq_algebraMap_and_adjoin_eq_top {K L : Type} [Field K] [F
     rw [show (2 : K) = ((2 : ℕ) : K) from by norm_num] at h2
     exact (CharP.charP_iff_prime_eq_zero Nat.prime_two).mpr h2
   refine ⟨fun hKlein => ?_, fun ⟨a, b, x, y, hxa, hyb, hxytop, ha, hb, hab⟩ => ?_⟩
-  · -- Forward direction
-    sorry
+  · -- ============= Forward direction =============
+    haveI hGal_fin : Finite (L ≃ₐ[K] L) := IsKleinFour.instFinite
+    haveI : FiniteDimensional K L := IsGalois.finiteDimensional_of_finite K L
+    have hGalCard : Nat.card (L ≃ₐ[K] L) = 4 := IsKleinFour.card_four
+    have hLrank : Module.finrank K L = 4 := by
+      rw [← IsGalois.card_aut_eq_finrank K L, hGalCard]
+    -- Construct iso to Mult (ZMod 2) × Mult (ZMod 2)
+    obtain ⟨e0⟩ := IsKleinFour.nonempty_mulEquiv (G₁ := L ≃ₐ[K] L)
+      (G₂ := Multiplicative (ZMod 2 × ZMod 2))
+    let e : (L ≃ₐ[K] L) ≃* (Multiplicative (ZMod 2) × Multiplicative (ZMod 2)) :=
+      e0.trans (MulEquiv.prodMultiplicative (ZMod 2) (ZMod 2))
+    -- Primitive 2nd root of unity in K
+    have hPrim2 : (primitiveRoots 2 K).Nonempty := by
+      refine ⟨-1, ?_⟩
+      rw [mem_primitiveRoots (by norm_num : 0 < 2)]
+      rcases CharP.exists K with ⟨q, hq⟩
+      have hq_ne : q ≠ 2 := fun hq2 => hK (by rw [← hq2]; exact hq)
+      exact IsPrimitiveRoot.neg_one (R := K) q hq_ne
+    -- Define projections and kernels
+    let φ₁ : (L ≃ₐ[K] L) →* Multiplicative (ZMod 2) :=
+      (MonoidHom.fst (Multiplicative (ZMod 2)) (Multiplicative (ZMod 2))).comp e.toMonoidHom
+    let φ₂ : (L ≃ₐ[K] L) →* Multiplicative (ZMod 2) :=
+      (MonoidHom.snd (Multiplicative (ZMod 2)) (Multiplicative (ZMod 2))).comp e.toMonoidHom
+    let H₁ : Subgroup (L ≃ₐ[K] L) := φ₁.ker
+    let H₂ : Subgroup (L ≃ₐ[K] L) := φ₂.ker
+    haveI hH₁_normal : Subgroup.Normal H₁ := φ₁.normal_ker
+    haveI hH₂_normal : Subgroup.Normal H₂ := φ₂.normal_ker
+    have hφ₁_surj : Function.Surjective φ₁ := fun y => by
+      obtain ⟨g, hg⟩ := e.surjective (y, 1)
+      exact ⟨g, by simp [φ₁, hg]⟩
+    have hφ₂_surj : Function.Surjective φ₂ := fun y => by
+      obtain ⟨g, hg⟩ := e.surjective (1, y)
+      exact ⟨g, by simp [φ₂, hg]⟩
+    let q₁ : (L ≃ₐ[K] L) ⧸ H₁ ≃* Multiplicative (ZMod 2) :=
+      QuotientGroup.quotientKerEquivOfSurjective φ₁ hφ₁_surj
+    let q₂ : (L ≃ₐ[K] L) ⧸ H₂ ≃* Multiplicative (ZMod 2) :=
+      QuotientGroup.quotientKerEquivOfSurjective φ₂ hφ₂_surj
+    -- Fixed fields
+    set M₁ : IntermediateField K L := IntermediateField.fixedField H₁ with hM₁_def
+    set M₂ : IntermediateField K L := IntermediateField.fixedField H₂ with hM₂_def
+    haveI : IsGalois K M₁ := IsGalois.of_fixedField_normal_subgroup H₁
+    haveI : IsGalois K M₂ := IsGalois.of_fixedField_normal_subgroup H₂
+    have hp_card : Nat.card (Multiplicative (ZMod 2)) = 2 := by
+      rw [Nat.card_eq_fintype_card]
+      simp [Fintype.card_multiplicative, ZMod.card]
+    have hM₁_card : Nat.card (M₁ ≃ₐ[K] M₁) = 2 := by
+      have iso := IsGalois.normalAutEquivQuotient (L := L) (K := K) H₁
+      rw [← Nat.card_congr iso.toEquiv, Nat.card_congr q₁.toEquiv]
+      exact hp_card
+    have hM₂_card : Nat.card (M₂ ≃ₐ[K] M₂) = 2 := by
+      have iso := IsGalois.normalAutEquivQuotient (L := L) (K := K) H₂
+      rw [← Nat.card_congr iso.toEquiv, Nat.card_congr q₂.toEquiv]
+      exact hp_card
+    have hM₁_rank : Module.finrank K M₁ = 2 := by
+      rw [← IsGalois.card_aut_eq_finrank K M₁]; exact hM₁_card
+    have hM₂_rank : Module.finrank K M₂ = 2 := by
+      rw [← IsGalois.card_aut_eq_finrank K M₂]; exact hM₂_card
+    haveI : IsCyclic (M₁ ≃ₐ[K] M₁) := isCyclic_of_prime_card hM₁_card
+    haveI : IsCyclic (M₂ ≃ₐ[K] M₂) := isCyclic_of_prime_card hM₂_card
+    have hPrimM₁ : (primitiveRoots (Module.finrank K M₁) K).Nonempty := by
+      rw [hM₁_rank]; exact hPrim2
+    have hPrimM₂ : (primitiveRoots (Module.finrank K M₂) K).Nonempty := by
+      rw [hM₂_rank]; exact hPrim2
+    obtain ⟨α, hα_pow, hα_top⟩ :=
+      exists_root_adjoin_eq_top_of_isCyclic (K := K) (L := M₁) hPrimM₁
+    obtain ⟨β, hβ_pow, hβ_top⟩ :=
+      exists_root_adjoin_eq_top_of_isCyclic (K := K) (L := M₂) hPrimM₂
+    rw [hM₁_rank] at hα_pow
+    rw [hM₂_rank] at hβ_pow
+    obtain ⟨a₀, hα_a₀⟩ := hα_pow
+    obtain ⟨b₀, hβ_b₀⟩ := hβ_pow
+    -- α ≠ 0, β ≠ 0
+    have hα_ne : α ≠ 0 := by
+      intro h
+      rw [h, IntermediateField.adjoin_zero] at hα_top
+      have hbot : Module.finrank K (⊥ : IntermediateField K M₁) = 1 :=
+        IntermediateField.finrank_bot
+      rw [hα_top, IntermediateField.finrank_top'] at hbot
+      rw [hM₁_rank] at hbot
+      omega
+    have hβ_ne : β ≠ 0 := by
+      intro h
+      rw [h, IntermediateField.adjoin_zero] at hβ_top
+      have hbot : Module.finrank K (⊥ : IntermediateField K M₂) = 1 :=
+        IntermediateField.finrank_bot
+      rw [hβ_top, IntermediateField.finrank_top'] at hbot
+      rw [hM₂_rank] at hbot
+      omega
+    -- a₀, b₀ ≠ 0
+    have ha₀_ne : a₀ ≠ 0 := fun h => by
+      rw [h, map_zero] at hα_a₀
+      have : α^2 = 0 := hα_a₀.symm
+      exact hα_ne (sq_eq_zero_iff.mp this)
+    have hb₀_ne : b₀ ≠ 0 := fun h => by
+      rw [h, map_zero] at hβ_b₀
+      have : β^2 = 0 := hβ_b₀.symm
+      exact hβ_ne (sq_eq_zero_iff.mp this)
+    -- Lift α to L
+    let xα : L := M₁.val α
+    let yβ : L := M₂.val β
+    have hxα_pow : xα^2 = algebraMap K L a₀ := by
+      show (M₁.val α) ^ 2 = algebraMap K L a₀
+      rw [← map_pow, ← hα_a₀]
+      show ((algebraMap M₁ L) ((algebraMap K M₁) a₀)) = (algebraMap K L) a₀
+      rw [← IsScalarTower.algebraMap_apply]
+    have hyβ_pow : yβ^2 = algebraMap K L b₀ := by
+      show (M₂.val β) ^ 2 = algebraMap K L b₀
+      rw [← map_pow, ← hβ_b₀]
+      show ((algebraMap M₂ L) ((algebraMap K M₂) b₀)) = (algebraMap K L) b₀
+      rw [← IsScalarTower.algebraMap_apply]
+    -- K⟮xα⟯ = M₁ (as subset of L)
+    have hxα_eq : IntermediateField.adjoin K ({xα} : Set L) = M₁ := by
+      have h_lift : IntermediateField.lift (K⟮α⟯) =
+          IntermediateField.adjoin K ({M₁.val α} : Set L) :=
+        IntermediateField.lift_adjoin_simple K M₁ α
+      rw [show (M₁.val α) = xα from rfl] at h_lift
+      rw [← h_lift, hα_top, IntermediateField.lift_top]
+    have hyβ_eq : IntermediateField.adjoin K ({yβ} : Set L) = M₂ := by
+      have h_lift : IntermediateField.lift (K⟮β⟯) =
+          IntermediateField.adjoin K ({M₂.val β} : Set L) :=
+        IntermediateField.lift_adjoin_simple K M₂ β
+      rw [show (M₂.val β) = yβ from rfl] at h_lift
+      rw [← h_lift, hβ_top, IntermediateField.lift_top]
+    -- H₁ ⊓ H₂ = ⊥
+    have hH_inf : H₁ ⊓ H₂ = ⊥ := by
+      ext g
+      simp only [Subgroup.mem_inf, Subgroup.mem_bot]
+      constructor
+      · rintro ⟨h1, h2⟩
+        have he_one : e g = 1 := by
+          ext
+          · exact h1
+          · exact h2
+        have : g = e.symm 1 := by rw [← he_one]; exact (e.symm_apply_apply g).symm
+        rw [this, map_one]
+      · intro h; subst h; exact ⟨Subgroup.one_mem _, Subgroup.one_mem _⟩
+    -- M₁ ⊔ M₂ = ⊤
+    have hM12_top : M₁ ⊔ M₂ = ⊤ := by
+      have hfix : (M₁ ⊔ M₂ : IntermediateField K L).fixingSubgroup = ⊥ := by
+        rw [IntermediateField.fixingSubgroup_sup,
+            IntermediateField.fixingSubgroup_fixedField,
+            IntermediateField.fixingSubgroup_fixedField]
+        exact hH_inf
+      rw [← IsGalois.fixedField_fixingSubgroup (M₁ ⊔ M₂ : IntermediateField K L), hfix]
+      exact IntermediateField.fixedField_bot
+    -- K⟮xα, yβ⟯ = ⊤
+    have hxytop_proof : K⟮xα, yβ⟯ = ⊤ := by
+      have h_pair : K⟮xα, yβ⟯ = IntermediateField.adjoin K ({xα, yβ} : Set L) := rfl
+      have h_split : IntermediateField.adjoin K ({xα, yβ} : Set L) =
+          IntermediateField.adjoin K ({xα} : Set L) ⊔ IntermediateField.adjoin K ({yβ} : Set L) := by
+        rw [← IntermediateField.adjoin_union]; rfl
+      rw [h_pair, h_split, hxα_eq, hyβ_eq, hM12_top]
+    -- a₀, b₀ as units; and the non-square conditions
+    -- ¬ IsSquare a₀: M₁ has degree 2, so xα ∉ K, so a₀ not a square in K.
+    have ha₀_nonsq : ¬ IsSquare (Units.mk0 a₀ ha₀_ne) := by
+      intro hSq
+      rw [isSquare_units_iff_val] at hSq
+      simp only [Units.val_mk0] at hSq
+      obtain ⟨c, hc⟩ := hSq
+      -- a₀ = c² in K, then xα² = c² in L, so xα = ±c ∈ K, so M₁ ⊆ ⊥, contradiction.
+      have hxα_in_bot : xα ∈ (⊥ : IntermediateField K L) := by
+        have hxα_sq_eq : xα^2 = (algebraMap K L c)^2 := by
+          rw [hxα_pow]
+          have : a₀ = c^2 := by rw [show c^2 = c * c from sq c]; exact hc
+          rw [this, map_pow]
+        have hroots : (xα - algebraMap K L c) * (xα + algebraMap K L c) = 0 := by
+          have : xα^2 - (algebraMap K L c)^2 = 0 := by rw [hxα_sq_eq]; ring
+          linear_combination this
+        rcases mul_eq_zero.mp hroots with h1 | h1
+        · have : xα = algebraMap K L c := by linear_combination h1
+          rw [this]; exact IntermediateField.algebraMap_mem _ _
+        · have : xα = -algebraMap K L c := by linear_combination h1
+          rw [this]; exact neg_mem (IntermediateField.algebraMap_mem _ _)
+      have hM1_le_bot : M₁ ≤ (⊥ : IntermediateField K L) := by
+        rw [← hxα_eq, IntermediateField.adjoin_le_iff]
+        intro z hz
+        rw [Set.mem_singleton_iff] at hz
+        rw [hz]; exact hxα_in_bot
+      have hM1_eq_bot : M₁ = (⊥ : IntermediateField K L) :=
+        le_antisymm hM1_le_bot bot_le
+      have : Module.finrank K M₁ = 1 := by
+        rw [hM1_eq_bot, IntermediateField.finrank_bot]
+      rw [hM₁_rank] at this
+      omega
+    have hb₀_nonsq : ¬ IsSquare (Units.mk0 b₀ hb₀_ne) := by
+      intro hSq
+      rw [isSquare_units_iff_val] at hSq
+      simp only [Units.val_mk0] at hSq
+      obtain ⟨c, hc⟩ := hSq
+      have hyβ_in_bot : yβ ∈ (⊥ : IntermediateField K L) := by
+        have hyβ_sq_eq : yβ^2 = (algebraMap K L c)^2 := by
+          rw [hyβ_pow]
+          have : b₀ = c^2 := by rw [show c^2 = c * c from sq c]; exact hc
+          rw [this, map_pow]
+        have hroots : (yβ - algebraMap K L c) * (yβ + algebraMap K L c) = 0 := by
+          have : yβ^2 - (algebraMap K L c)^2 = 0 := by rw [hyβ_sq_eq]; ring
+          linear_combination this
+        rcases mul_eq_zero.mp hroots with h1 | h1
+        · have : yβ = algebraMap K L c := by linear_combination h1
+          rw [this]; exact IntermediateField.algebraMap_mem _ _
+        · have : yβ = -algebraMap K L c := by linear_combination h1
+          rw [this]; exact neg_mem (IntermediateField.algebraMap_mem _ _)
+      have hM2_le_bot : M₂ ≤ (⊥ : IntermediateField K L) := by
+        rw [← hyβ_eq, IntermediateField.adjoin_le_iff]
+        intro z hz
+        rw [Set.mem_singleton_iff] at hz
+        rw [hz]; exact hyβ_in_bot
+      have hM2_eq_bot : M₂ = (⊥ : IntermediateField K L) :=
+        le_antisymm hM2_le_bot bot_le
+      have : Module.finrank K M₂ = 1 := by
+        rw [hM2_eq_bot, IntermediateField.finrank_bot]
+      rw [hM₂_rank] at this
+      omega
+    have hab₀_nonsq : ¬ IsSquare (Units.mk0 a₀ ha₀_ne / Units.mk0 b₀ hb₀_ne) := by
+      intro hSq
+      rw [isSquare_units_iff_val] at hSq
+      rw [Units.val_div_eq_div_val] at hSq
+      simp only [Units.val_mk0] at hSq
+      obtain ⟨c, hc⟩ := hSq
+      -- a₀/b₀ = c² ⟹ a₀ = c² · b₀.
+      -- xα² = a₀ = c² · b₀ = c² · yβ², so (xα - c·yβ)(xα + c·yβ) = 0, i.e., xα = ±c·yβ ∈ M₂.
+      -- Then K(xα) ⊆ M₂. With dim 2 = dim 2, M₁ = M₂. Contradicts H₁ ≠ H₂.
+      have ha_eq : a₀ = b₀ * c^2 := by
+        have h1 : a₀ = (a₀ / b₀) * b₀ := by field_simp
+        rw [h1, hc, show c^2 = c * c from sq c]; ring
+      have hyβ_mem : yβ ∈ M₂ := SetLike.coe_mem β
+      have hxα_in_M₂ : xα ∈ M₂ := by
+        have hxα_sq : xα^2 = (algebraMap K L c * yβ)^2 := by
+          rw [show (algebraMap K L c * yβ)^2 = (algebraMap K L c)^2 * yβ^2 from by ring]
+          rw [hxα_pow, hyβ_pow, ha_eq]
+          rw [map_mul, map_pow]
+          ring
+        have hroots : (xα - algebraMap K L c * yβ) * (xα + algebraMap K L c * yβ) = 0 := by
+          have : xα^2 - (algebraMap K L c * yβ)^2 = 0 := by rw [hxα_sq]; ring
+          linear_combination this
+        rcases mul_eq_zero.mp hroots with h1 | h1
+        · have heq : xα = algebraMap K L c * yβ := by linear_combination h1
+          rw [heq]
+          exact mul_mem (IntermediateField.algebraMap_mem _ _) hyβ_mem
+        · have heq : xα = -(algebraMap K L c * yβ) := by linear_combination h1
+          rw [heq]
+          exact neg_mem (mul_mem (IntermediateField.algebraMap_mem _ _) hyβ_mem)
+      have hM1_le_M2 : M₁ ≤ M₂ := by
+        rw [← hxα_eq, IntermediateField.adjoin_le_iff]
+        intro z hz
+        rw [Set.mem_singleton_iff] at hz
+        rw [hz]; exact hxα_in_M₂
+      have hM1_eq_M2 : M₁ = M₂ :=
+        IntermediateField.eq_of_le_of_finrank_eq hM1_le_M2
+          (by rw [hM₁_rank, hM₂_rank])
+      -- M₁ = M₂ contradicts H₁ ≠ H₂.
+      have hH1_eq_H2 : H₁ = H₂ := by
+        have h1 : M₁.fixingSubgroup = H₁ := by
+          rw [hM₁_def]; exact IntermediateField.fixingSubgroup_fixedField H₁
+        have h2 : M₂.fixingSubgroup = H₂ := by
+          rw [hM₂_def]; exact IntermediateField.fixingSubgroup_fixedField H₂
+        rw [← h1, ← h2, hM1_eq_M2]
+      -- But H₁ ≠ H₂ since they correspond to different subgroups of (ZMod 2)²
+      have hH1_ne_H2 : H₁ ≠ H₂ := by
+        intro heq
+        -- Use surjectivity to find σ in H₁ but not in H₂
+        obtain ⟨g, hg⟩ := e.surjective ((1 : Multiplicative (ZMod 2)),
+          (Multiplicative.ofAdd (1 : ZMod 2)))
+        have hg1 : φ₁ g = 1 := by simp [φ₁, hg]
+        have hg2 : φ₂ g = Multiplicative.ofAdd (1 : ZMod 2) := by simp [φ₂, hg]
+        have : g ∈ H₁ := hg1
+        rw [heq] at this
+        have hg2' : φ₂ g = 1 := this
+        rw [hg2] at hg2'
+        -- Multiplicative.ofAdd (1 : ZMod 2) = 1 should be false
+        have h1ne : Multiplicative.ofAdd (1 : ZMod 2) ≠ 1 := by
+          intro h
+          have := congrArg Multiplicative.toAdd h
+          simp at this
+        exact h1ne hg2'
+      exact hH1_ne_H2 hH1_eq_H2
+    -- Provide the witnesses
+    refine ⟨Units.mk0 a₀ ha₀_ne, Units.mk0 b₀ hb₀_ne, xα, yβ,
+            hxα_pow, hyβ_pow, hxytop_proof, ha₀_nonsq, hb₀_nonsq, hab₀_nonsq⟩
   · -- ============= Reverse direction =============
     have ha_ne : (a.1 : K) ≠ 0 := a.ne_zero
     have hb_ne : (b.1 : K) ≠ 0 := b.ne_zero
