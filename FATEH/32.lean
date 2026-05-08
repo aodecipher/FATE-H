@@ -75,6 +75,80 @@ lemma f_ne_zero : f ≠ 0 := by
 
 end nonempty_galois_mulEquiv_dihedralGroup_four_aux
 
+-- ===========================================================================
+-- Private infrastructure for the Galois group computation
+-- ===========================================================================
+
+-- The quadratic splitting factor g = X² − C(2 − α²) over AdjoinRoot f
+private noncomputable def g32 :
+    (AdjoinRoot nonempty_galois_mulEquiv_dihedralGroup_four_aux.f)[X] :=
+  X ^ 2 - C (2 - AdjoinRoot.root nonempty_galois_mulEquiv_dihedralGroup_four_aux.f ^ 2)
+
+-- Typeclass instance: f is irreducible (so AdjoinRoot f is a field)
+private instance f32_fact :
+    Fact (Irreducible nonempty_galois_mulEquiv_dihedralGroup_four_aux.f) :=
+  ⟨nonempty_galois_mulEquiv_dihedralGroup_four_aux.f_irreducible⟩
+
+-- g32 is irreducible over AdjoinRoot f (proof: 2 − α² maps to 1 − √3 < 0 under real embedding)
+private lemma g32_irred : Irreducible g32 := by
+  sorry
+
+-- Typeclass instance: g32 is irreducible (so AdjoinRoot g32 is a field)
+private instance g32_fact : Fact (Irreducible g32) := ⟨g32_irred⟩
+
+-- AdjoinRoot g32 is a splitting field of f over ℚ
+-- (its elements ±α, ±β where β² = 2 − α² are all four roots of f)
+private lemma g32_isSplittingField :
+    IsSplittingField ℚ (AdjoinRoot g32)
+      nonempty_galois_mulEquiv_dihedralGroup_four_aux.f := by
+  sorry
+
+-- The finrank computation: [AdjoinRoot g32 : ℚ] = 4 × 2 = 8
+private lemma g32_finrank : Module.finrank ℚ (AdjoinRoot g32) = 8 := by
+  sorry
+
+-- Canonical algEquiv from AdjoinRoot g32 to SplittingField f (the abstract splitting field)
+private noncomputable def g32_algEquiv :
+    AdjoinRoot g32 ≃ₐ[ℚ]
+      (nonempty_galois_mulEquiv_dihedralGroup_four_aux.f : ℚ[X]).SplittingField :=
+  haveI := g32_isSplittingField
+  IsSplittingField.algEquiv (AdjoinRoot g32)
+    nonempty_galois_mulEquiv_dihedralGroup_four_aux.f
+
+-- σ : AdjoinRoot g32 ≃ₐ[ℚ] AdjoinRoot g32 — the order-4 automorphism
+-- Action: root(f) ↦ root(g32),  root(g32) ↦ −(image of root(f))
+private noncomputable def σ32 : AdjoinRoot g32 ≃ₐ[ℚ] AdjoinRoot g32 := by sorry
+
+-- τ : AdjoinRoot g32 ≃ₐ[ℚ] AdjoinRoot g32 — the order-2 automorphism
+-- Action: root(f) ↦ −(image of root(f)),  root(g32) ↦ root(g32)
+private noncomputable def τ32 : AdjoinRoot g32 ≃ₐ[ℚ] AdjoinRoot g32 := by sorry
+
+private lemma σ32_pow4 : σ32 ^ 4 = 1 := by sorry
+private lemma τ32_sq : τ32 ^ 2 = 1 := by sorry
+-- D₄ relation: σ · τ = τ · σ⁻¹
+private lemma σ32_mul_τ32 : σ32 * τ32 = τ32 * σ32⁻¹ := by sorry
+
+-- The group homomorphism DihedralGroup 4 → Aut(AdjoinRoot g32 / ℚ)
+-- r(i) ↦ σ^i,   sr(i) ↦ σ^(4−i) · τ
+private noncomputable def d4ToAut32 :
+    DihedralGroup 4 →* (AdjoinRoot g32 ≃ₐ[ℚ] AdjoinRoot g32) where
+  toFun := fun x => match x with
+    | DihedralGroup.r i => σ32 ^ i.val
+    | DihedralGroup.sr i => σ32 ^ (-i : ZMod 4).val * τ32
+  map_one' := by
+    show σ32 ^ (0 : ZMod 4).val = 1
+    simp [ZMod.val_zero]
+  map_mul' := by
+    -- 64 cases: r/sr × r/sr, using σ32_pow4, τ32_sq, σ32_mul_τ32
+    sorry
+
+private lemma d4ToAut32_injective : Function.Injective d4ToAut32 := by sorry
+
+private lemma d4ToAut32_bijective : Function.Bijective d4ToAut32 := by
+  -- Injectivity: distinct D₄ elements map to distinct automorphisms (proof by cases)
+  -- Surjectivity: |D₄| = 8 = |Aut(L/ℚ)|, so injective implies bijective
+  sorry
+
 /--
 The Galois group of the splitting field of $x^4 - 2x^2 - 2$ over $\mathbb{Q}$ is the
 dihedral group with eight elements
@@ -129,4 +203,11 @@ foundation; the remaining gap is the construction of the explicit isomorphism.
 -/
 theorem nonempty_galois_mulEquiv_dihedralGroup_four :
     Nonempty (Gal (X ^ 4 - 2 * X ^ 2 - 2 : ℚ[X]) ≃* DihedralGroup 4) := by
-  sorry
+  -- f = X^4 - 2X^2 - 2 definitionally; work with the named version
+  show Nonempty (Gal nonempty_galois_mulEquiv_dihedralGroup_four_aux.f ≃* DihedralGroup 4)
+  -- The concrete splitting field AdjoinRoot g32 is isomorphic to SplittingField f
+  haveI : IsSplittingField ℚ (AdjoinRoot g32)
+      nonempty_galois_mulEquiv_dihedralGroup_four_aux.f := g32_isSplittingField
+  -- Transfer: Gal f ≃* Aut(AdjoinRoot g32 / ℚ) ≃* DihedralGroup 4
+  exact ⟨(AlgEquiv.autCongr g32_algEquiv).symm.trans
+    (MulEquiv.ofBijective d4ToAut32 d4ToAut32_bijective).symm⟩
