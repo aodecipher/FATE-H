@@ -311,9 +311,24 @@ private noncomputable def d4ToAut32 :
 private lemma d4ToAut32_injective : Function.Injective d4ToAut32 := by sorry
 
 private lemma d4ToAut32_bijective : Function.Bijective d4ToAut32 := by
-  -- Injectivity: distinct D₄ elements map to distinct automorphisms (proof by cases)
-  -- Surjectivity: |D₄| = 8 = |Aut(L/ℚ)|, so injective implies bijective
-  sorry
+  haveI hSplit : IsSplittingField ℚ (AdjoinRoot g32)
+      nonempty_galois_mulEquiv_dihedralGroup_four_aux.f := g32_isSplittingField
+  haveI hFinDim : FiniteDimensional ℚ (AdjoinRoot g32) :=
+    IsSplittingField.finiteDimensional _ nonempty_galois_mulEquiv_dihedralGroup_four_aux.f
+  haveI hGalois : IsGalois ℚ (AdjoinRoot g32) :=
+    IsGalois.of_separable_splitting_field
+      nonempty_galois_mulEquiv_dihedralGroup_four_aux.f_irreducible.separable
+  classical
+  haveI : Fintype (AdjoinRoot g32 ≃ₐ[ℚ] AdjoinRoot g32) := AlgEquiv.fintype ℚ (AdjoinRoot g32)
+  -- |Aut(L/ℚ)| = finrank ℚ L = 8, |DihedralGroup 4| = 8
+  have hcard_aut : Fintype.card (AdjoinRoot g32 ≃ₐ[ℚ] AdjoinRoot g32) = 8 := by
+    have h := IsGalois.card_aut_eq_finrank ℚ (AdjoinRoot g32)
+    rw [g32_finrank] at h
+    rw [Nat.card_eq_fintype_card] at h
+    exact h
+  have hcard_d4 : Fintype.card (DihedralGroup 4) = 8 := by simp [DihedralGroup.card]
+  rw [Fintype.bijective_iff_injective_and_card]
+  exact ⟨d4ToAut32_injective, by rw [hcard_d4, hcard_aut]⟩
 
 /--
 The Galois group of the splitting field of $x^4 - 2x^2 - 2$ over $\mathbb{Q}$ is the
