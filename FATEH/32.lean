@@ -134,12 +134,124 @@ private lemma g32_irred : Irreducible g32 := by
 -- Typeclass instance: g32 is irreducible (so AdjoinRoot g32 is a field)
 private instance g32_fact : Fact (Irreducible g32) := ⟨g32_irred⟩
 
+-- Helper: degree-4 polynomial factorization (X-α)(X+α)(X-β)(X+β)
+private lemma g32_helper_deg4 {R : Type*} [CommRing R] (α β : R) :
+    (X - C α) * (X + C α) * (X - C β) * (X + C β) =
+      X^4 - C (α^2 + β^2) * X^2 + C (α^2 * β^2) := by
+  simp [map_add, map_mul, map_pow]; ring
+
 -- AdjoinRoot g32 is a splitting field of f over ℚ
 -- (its elements ±α, ±β where β² = 2 − α² are all four roots of f)
+set_option maxHeartbeats 800000 in
 private lemma g32_isSplittingField :
     IsSplittingField ℚ (AdjoinRoot g32)
       nonempty_galois_mulEquiv_dihedralGroup_four_aux.f := by
-  sorry
+  let f' := nonempty_galois_mulEquiv_dihedralGroup_four_aux.f
+  let α : AdjoinRoot g32 :=
+    algebraMap (AdjoinRoot f') (AdjoinRoot g32) (AdjoinRoot.root f')
+  let β : AdjoinRoot g32 := AdjoinRoot.root g32
+  have hα_eq : α = algebraMap (AdjoinRoot f') (AdjoinRoot g32) (AdjoinRoot.root f') := rfl
+  have hβ_eq : β = AdjoinRoot.root g32 := rfl
+  have hα_aeval : aeval α f' = 0 := by
+    let φ : AdjoinRoot f' →ₐ[ℚ] AdjoinRoot g32 := IsScalarTower.toAlgHom ℚ _ _
+    have hφ : φ (AdjoinRoot.root f') = α := rfl
+    rw [show α = φ (AdjoinRoot.root f') from rfl, Polynomial.aeval_algHom_apply]
+    have h0 : aeval (AdjoinRoot.root f') f' = 0 := by
+      rw [AdjoinRoot.aeval_eq]; exact AdjoinRoot.mk_self
+    rw [h0, map_zero]
+  have hα_root : α ^ 4 - 2 * α ^ 2 - 2 = 0 := by
+    have h := hα_aeval
+    show α ^ 4 - 2 * α ^ 2 - 2 = 0
+    have hf : f' = X^4 - 2 * X^2 - 2 := rfl
+    rw [hf] at h
+    simp only [map_sub, map_pow, map_mul, aeval_X, map_ofNat] at h
+    linear_combination h
+  have hβ_sq : β ^ 2 = 2 - α ^ 2 := by
+    have h2 : aeval β g32 = 0 := by
+      show aeval (AdjoinRoot.root g32) g32 = 0
+      rw [AdjoinRoot.aeval_eq]; exact AdjoinRoot.mk_self
+    have h2' : β ^ 2 - (2 - α ^ 2) = 0 := by
+      have := h2
+      unfold g32 at this
+      simp only [map_sub, map_pow, aeval_X, aeval_C, map_ofNat] at this
+      exact this
+    linear_combination h2'
+  have h1 : α^2 + β^2 = 2 := by linear_combination hβ_sq
+  have h2eq : α^2 * β^2 = -2 := by
+    have eq1 : α^2 * β^2 = α^2 * (2 - α^2) := by rw [hβ_sq]
+    rw [eq1]; linear_combination -1 * hα_root
+  have hβ_aeval : aeval β f' = 0 := by
+    have hf : f' = X^4 - 2 * X^2 - 2 := rfl
+    rw [hf]
+    simp only [map_sub, map_pow, map_mul, aeval_X, map_ofNat]
+    have hβ4 : β^4 = (β^2)^2 := by ring
+    rw [hβ4, hβ_sq]
+    linear_combination hα_root
+  have hf_ne_zero : f' ≠ 0 := nonempty_galois_mulEquiv_dihedralGroup_four_aux.f_ne_zero
+  have hfac : (f'.map (algebraMap ℚ (AdjoinRoot g32))) =
+      (X - C α) * (X + C α) * (X - C β) * (X + C β) := by
+    rw [g32_helper_deg4, h1, h2eq]
+    have hf : f' = X^4 - 2 * X^2 - 2 := rfl
+    rw [hf]
+    simp only [Polynomial.map_sub, Polynomial.map_mul, Polynomial.map_pow,
+      Polynomial.map_X, Polynomial.map_ofNat]
+    rw [show (C 2 : (AdjoinRoot g32)[X]) = 2 from rfl,
+        show (C (-2 : AdjoinRoot g32) : (AdjoinRoot g32)[X]) = -2 from by rw [map_neg]; rfl]
+    ring
+  refine ⟨?_, ?_⟩
+  · show (f'.map (algebraMap ℚ (AdjoinRoot g32))).Splits
+    rw [hfac]
+    have hXmα : (X - C α : (AdjoinRoot g32)[X]).Splits := Polynomial.Splits.X_sub_C _
+    have hXpα : (X + C α : (AdjoinRoot g32)[X]).Splits := by
+      have heq : (X + C α : (AdjoinRoot g32)[X]) = X - C (-α) := by simp
+      rw [heq]; exact Polynomial.Splits.X_sub_C _
+    have hXmβ : (X - C β : (AdjoinRoot g32)[X]).Splits := Polynomial.Splits.X_sub_C _
+    have hXpβ : (X + C β : (AdjoinRoot g32)[X]).Splits := by
+      have heq : (X + C β : (AdjoinRoot g32)[X]) = X - C (-β) := by simp
+      rw [heq]; exact Polynomial.Splits.X_sub_C _
+    exact ((hXmα.mul hXpα).mul hXmβ).mul hXpβ
+  · haveI : IsDomain (AdjoinRoot g32) := inferInstance
+    have hα_mem : α ∈ f'.rootSet (AdjoinRoot g32) :=
+      (Polynomial.mem_rootSet).mpr ⟨hf_ne_zero, hα_aeval⟩
+    have hβ_mem : β ∈ f'.rootSet (AdjoinRoot g32) :=
+      (Polynomial.mem_rootSet).mpr ⟨hf_ne_zero, hβ_aeval⟩
+    apply le_antisymm le_top
+    rw [show (⊤ : Subalgebra ℚ (AdjoinRoot g32)) =
+      Algebra.adjoin ℚ ({α, β} : Set (AdjoinRoot g32)) from ?_]
+    · apply Algebra.adjoin_mono
+      intro x hx
+      simp [Set.mem_insert_iff] at hx
+      rcases hx with rfl | rfl
+      · exact hα_mem
+      · exact hβ_mem
+    symm
+    rw [eq_top_iff]
+    intro x _
+    obtain ⟨q, rfl⟩ := AdjoinRoot.mk_surjective x
+    rw [show AdjoinRoot.mk g32 q = aeval (AdjoinRoot.root g32) q from
+      (AdjoinRoot.aeval_eq q).symm, ← hβ_eq]
+    rw [aeval_def, eval₂_eq_sum]
+    refine Subalgebra.sum_mem _ ?_
+    intro i _
+    apply Subalgebra.mul_mem
+    · have h_coeff_top : q.coeff i ∈
+          Algebra.adjoin ℚ ({AdjoinRoot.root f'} : Set (AdjoinRoot f')) := by
+        rw [AdjoinRoot.adjoinRoot_eq_top]; exact Algebra.mem_top
+      have h_image : Algebra.adjoin ℚ ({α} : Set (AdjoinRoot g32)) =
+          (Algebra.adjoin ℚ ({AdjoinRoot.root f'} : Set (AdjoinRoot f'))).map
+            (IsScalarTower.toAlgHom ℚ (AdjoinRoot f') (AdjoinRoot g32)) := by
+        have h1' : ({α} : Set (AdjoinRoot g32)) =
+            (IsScalarTower.toAlgHom ℚ (AdjoinRoot f') (AdjoinRoot g32)) ''
+              ({AdjoinRoot.root f'} : Set (AdjoinRoot f')) := by
+          rw [Set.image_singleton, hα_eq]; rfl
+        rw [h1', Algebra.adjoin_image]
+      have hmap : algebraMap (AdjoinRoot f') (AdjoinRoot g32) (q.coeff i) ∈
+          Algebra.adjoin ℚ ({α} : Set (AdjoinRoot g32)) := by
+        rw [h_image]
+        exact ⟨q.coeff i, h_coeff_top, rfl⟩
+      exact Algebra.adjoin_mono (by intro y hy; simp at hy; exact Or.inl hy) hmap
+    · apply Subalgebra.pow_mem
+      exact Algebra.subset_adjoin (by simp)
 
 -- The finrank computation: [AdjoinRoot g32 : ℚ] = 4 × 2 = 8
 private lemma g32_finrank : Module.finrank ℚ (AdjoinRoot g32) = 8 := by
