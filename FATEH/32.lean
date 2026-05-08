@@ -91,7 +91,45 @@ private instance f32_fact :
 
 -- g32 is irreducible over AdjoinRoot f (proof: 2 − α² maps to 1 − √3 < 0 under real embedding)
 private lemma g32_irred : Irreducible g32 := by
-  sorry
+  -- Use: a degree-(1..3) polynomial over a field is irreducible iff it has no roots.
+  apply Polynomial.irreducible_of_degree_le_three_of_not_isRoot
+  · -- g32 has natDegree 2 ∈ {1, 2, 3}
+    have hdeg : g32.natDegree = 2 := by unfold g32; compute_degree!
+    simp [Finset.mem_Icc, hdeg]
+  · -- g32 has no root in AdjoinRoot f
+    intro x hx
+    -- Step 1: Build real embedding ψ : AdjoinRoot f →ₐ[ℚ] ℝ with ψ(root f) = α := √(1+√3)
+    let α := Real.sqrt (1 + Real.sqrt 3)
+    have hα_nn : (0 : ℝ) ≤ 1 + Real.sqrt 3 := by positivity
+    have hα_sq : α ^ 2 = 1 + Real.sqrt 3 := Real.sq_sqrt hα_nn
+    have hsq3 : Real.sqrt 3 ^ 2 = 3 := Real.sq_sqrt (by norm_num : (0:ℝ) ≤ 3)
+    have hf_eval : aeval α nonempty_galois_mulEquiv_dihedralGroup_four_aux.f = 0 := by
+      simp only [nonempty_galois_mulEquiv_dihedralGroup_four_aux.f, map_sub, map_pow,
+                 map_mul, aeval_X, map_ofNat]
+      -- Goal: α^4 - 2*α^2 - 2 = 0; follows from α^2 = 1+√3 and √3^2 = 3
+      have hα4 : α ^ 4 = 4 + 2 * Real.sqrt 3 := by
+        have : α ^ 4 = (α ^ 2) ^ 2 := by ring
+        rw [this, hα_sq]; nlinarith [hsq3]
+      nlinarith [hα4, hα_sq]
+    let ψ : AdjoinRoot nonempty_galois_mulEquiv_dihedralGroup_four_aux.f →ₐ[ℚ] ℝ :=
+      AdjoinRoot.liftHom _ α hf_eval
+    -- Step 2: ψ(root f) = α
+    have hψ_root : ψ (AdjoinRoot.root _) = α :=
+      AdjoinRoot.liftHom_root nonempty_galois_mulEquiv_dihedralGroup_four_aux.f hf_eval
+    -- Step 3: Apply ψ to hx (x is a root of g32) to get (ψ x)² = 1 − √3
+    rw [Polynomial.IsRoot.def] at hx
+    have h_apply : ψ (g32.eval x) = 0 := by rw [hx, map_zero]
+    have h_expand : ψ (g32.eval x) = (ψ x) ^ 2 - (1 - Real.sqrt 3) := by
+      unfold g32
+      rw [Polynomial.eval_sub, Polynomial.eval_pow, Polynomial.eval_X, Polynomial.eval_C,
+          map_sub, map_pow, map_sub, map_pow, hψ_root]
+      have : ψ (2 : AdjoinRoot nonempty_galois_mulEquiv_dihedralGroup_four_aux.f) = 2 :=
+        map_ofNat ψ 2
+      linarith [hα_sq]
+    -- Step 4: Derive contradiction — (ψ x)² < 0
+    have h_sq_neg : (ψ x) ^ 2 = 1 - Real.sqrt 3 := by linarith [h_apply, h_expand]
+    have h3_gt_1 : Real.sqrt 3 > 1 := by nlinarith [Real.sqrt_nonneg 3, hsq3]
+    linarith [sq_nonneg (ψ x)]
 
 -- Typeclass instance: g32 is irreducible (so AdjoinRoot g32 is a field)
 private instance g32_fact : Fact (Irreducible g32) := ⟨g32_irred⟩
@@ -105,7 +143,23 @@ private lemma g32_isSplittingField :
 
 -- The finrank computation: [AdjoinRoot g32 : ℚ] = 4 × 2 = 8
 private lemma g32_finrank : Module.finrank ℚ (AdjoinRoot g32) = 8 := by
-  sorry
+  have hdeg_g : g32.natDegree = 2 := by unfold g32; compute_degree!
+  have hg_ne : g32 ≠ 0 := by
+    intro h; rw [h, Polynomial.natDegree_zero] at hdeg_g; exact absurd hdeg_g (by norm_num)
+  haveI hfree : Module.Free (AdjoinRoot nonempty_galois_mulEquiv_dihedralGroup_four_aux.f)
+      (AdjoinRoot g32) :=
+    Module.Free.of_basis (AdjoinRoot.powerBasis hg_ne).basis
+  have h1 : Module.finrank ℚ
+      (AdjoinRoot nonempty_galois_mulEquiv_dihedralGroup_four_aux.f) = 4 := by
+    rw [(AdjoinRoot.powerBasis nonempty_galois_mulEquiv_dihedralGroup_four_aux.f_ne_zero).finrank,
+        AdjoinRoot.powerBasis_dim, nonempty_galois_mulEquiv_dihedralGroup_four_aux.f_natDegree]
+  have h2 : Module.finrank
+      (AdjoinRoot nonempty_galois_mulEquiv_dihedralGroup_four_aux.f) (AdjoinRoot g32) = 2 := by
+    rw [(AdjoinRoot.powerBasis hg_ne).finrank, AdjoinRoot.powerBasis_dim, hdeg_g]
+  have hmul := Module.finrank_mul_finrank ℚ
+    (AdjoinRoot nonempty_galois_mulEquiv_dihedralGroup_four_aux.f) (AdjoinRoot g32)
+  rw [h1, h2] at hmul
+  linarith
 
 -- Canonical algEquiv from AdjoinRoot g32 to SplittingField f (the abstract splitting field)
 private noncomputable def g32_algEquiv :
